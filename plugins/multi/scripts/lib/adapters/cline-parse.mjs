@@ -7,6 +7,11 @@ export class ReviewParseError extends Error {
 export class EmptyReviewError extends Error {
   constructor(message = 'Cline returned an empty review') { super(message); this.name = 'EmptyReviewError'; }
 }
+// Cline ended the run with done{reason:"error"} (auth expiry, bad provider). Its own
+// error message goes to stderr, so the text here is often empty.
+export class ReviewRunError extends Error {
+  constructor(text) { super(text); this.name = 'ReviewRunError'; }
+}
 export class ReviewTimeoutError extends Error {
   constructor(finishReason) {
     super(`Cline timed out before producing findings (finishReason=${finishReason}). Raise --timeout or narrow with --base.`);
@@ -59,6 +64,7 @@ export function parseReview(stdout) {
   }
 
   const done = [...events].reverse().find((e) => e.type === 'agent_event' && e.event?.type === 'done');
+  if (done?.event.reason === 'error') throw new ReviewRunError(done.event.text ?? '');
   if (done && nonEmpty(done.event.text)) {
     return build(done.event.text, done.event.reason ?? null, done.event.reason !== 'completed', null);
   }
