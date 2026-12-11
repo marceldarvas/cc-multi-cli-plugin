@@ -92,6 +92,13 @@ test("done reason:error with plain-text stderr reports that stderr", () => {
   assert.equal(r.error.message, "provider unreachable");
 });
 
+test("done reason:error never reports a blank message when stderr's error message is blank", () => {
+  const stderr = '{"type":"error","message":"  "}\n';
+  const r = normalizeClineResult(fx("auth-error.jsonl"), stderr, 1);
+  assert.equal(r.error.class, "ClineRunError");
+  assert.equal(r.error.message, stderr.trim());
+});
+
 test("done reason:error with no stderr still names the failure", () => {
   const r = normalizeClineResult(fx("auth-error.jsonl"), "", 1);
   assert.equal(r.error.class, "ClineRunError");

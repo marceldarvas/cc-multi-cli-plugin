@@ -57,7 +57,7 @@ function stderrErrorMessage(stderr) {
   for (const line of String(stderr).split("\n")) {
     try {
       const o = JSON.parse(line);
-      if (o?.type === "error" && typeof o.message === "string") messages.push(o.message);
+      if (o?.type === "error" && typeof o.message === "string" && o.message.trim()) messages.push(o.message.trim());
     } catch { /* not JSON */ }
   }
   return messages.length ? messages.join("\n") : String(stderr).trim();
