@@ -37,7 +37,7 @@ export function normalizeClineResult(stdout, stderr = "", code = 0) {
       return errResult("ClineTimeout", e.message, code || 1);
     }
     if (e instanceof ReviewRunError) {
-      return errResult("ClineRunError", e.message || stderrErrorMessage(stderr) || "cline reported an error", code || 1);
+      return errResult("ClineRunError", stderrErrorMessage(stderr) || "cline reported an error", code || 1);
     }
     if (e instanceof EmptyReviewError) return errResult("ClineEmpty", e.message, code || 1);
     if (e instanceof ReviewParseError) return errResult("ClineParseError", e.message, code || 1);

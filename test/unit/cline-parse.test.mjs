@@ -51,9 +51,16 @@ test('agent_event done with reason:error throws ReviewRunError, not ReviewParseE
   assert.throws(() => parseReview(fx('auth-error.jsonl')), ReviewRunError);
 });
 
-test('done reason:error carries its text and is never returned as a review', () => {
-  const line = JSON.stringify({ type: 'agent_event', event: { type: 'done', reason: 'error', text: 'model not found' } });
-  assert.throws(() => parseReview(line), (e) => e instanceof ReviewRunError && e.message === 'model not found');
+test('done reason:error with text is still returned as a partial review', () => {
+  const line = JSON.stringify({ type: 'agent_event', event: { type: 'done', reason: 'error', text: 'FINDINGS' } });
+  const r = parseReview(line);
+  assert.equal(r.text, 'FINDINGS');
+  assert.equal(r.partial, true);
+});
+
+test('done reason:error with whitespace-only text throws ReviewRunError', () => {
+  const line = JSON.stringify({ type: 'agent_event', event: { type: 'done', reason: 'error', text: '  \n' } });
+  assert.throws(() => parseReview(line), ReviewRunError);
 });
 
 test('skips blank and unparseable lines', () => {
