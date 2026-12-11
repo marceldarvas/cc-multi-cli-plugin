@@ -12,7 +12,7 @@
 
 import { envNumber } from "../env.mjs";
 import { binaryAvailable, spawnCommand, terminateProcessTree } from "../process.mjs";
-import { parseReview, ReviewParseError, EmptyReviewError, ReviewTimeoutError } from "./cline-parse.mjs";
+import { parseReview, ReviewParseError, EmptyReviewError, ReviewTimeoutError, ReviewRunError } from "./cline-parse.mjs";
 
 // Map cline-plugin-cc's parseReview shape → the { text, error, ... } contract.
 // Owns error CLASSIFICATION: a run_result{finishReason:"error"} (bad model/auth/config)
@@ -36,6 +36,9 @@ export function normalizeClineResult(stdout, stderr = "", code = 0) {
       }
       return errResult("ClineTimeout", e.message, code || 1);
     }
+    if (e instanceof ReviewRunError) {
+      return errResult("ClineRunError", stderrErrorMessage(stderr) || "cline reported an error", code || 1);
+    }
     if (e instanceof EmptyReviewError) return errResult("ClineEmpty", e.message, code || 1);
     if (e instanceof ReviewParseError) return errResult("ClineParseError", e.message, code || 1);
     throw e;
@@ -45,6 +48,19 @@ export function normalizeClineResult(stdout, stderr = "", code = 0) {
 
 function errResult(cls, message, status) {
   return { text: "", error: { class: cls, message }, partial: false, status };
+}
+
+// Cline --json writes failures to stderr as {"type":"error","message":...} lines.
+// Prefer those messages; fall back to the raw stderr when it is not JSONL.
+function stderrErrorMessage(stderr) {
+  const messages = [];
+  for (const line of String(stderr).split("\n")) {
+    try {
+      const o = JSON.parse(line);
+      if (o?.type === "error" && typeof o.message === "string" && o.message.trim()) messages.push(o.message.trim());
+    } catch { /* not JSON */ }
+  }
+  return messages.length ? messages.join("\n") : String(stderr).trim();
 }
 
 function lastRunResult(stdout) {

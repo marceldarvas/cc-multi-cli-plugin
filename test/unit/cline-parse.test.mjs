@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseReview, ReviewParseError, EmptyReviewError, ReviewTimeoutError } from '../../plugins/multi/scripts/lib/adapters/cline-parse.mjs';
+import { parseReview, ReviewParseError, EmptyReviewError, ReviewTimeoutError, ReviewRunError } from '../../plugins/multi/scripts/lib/adapters/cline-parse.mjs';
 
 const fx = (n) => readFileSync(new URL(`../fixtures/${n}`, import.meta.url), 'utf8');
 
@@ -45,6 +45,22 @@ test('falls back to agent_event done text when no run_result', () => {
   const r = parseReview(line);
   assert.equal(r.text, 'FALLBACK');
   assert.equal(r.partial, false);
+});
+
+test('agent_event done with reason:error throws ReviewRunError, not ReviewParseError', () => {
+  assert.throws(() => parseReview(fx('auth-error.jsonl')), ReviewRunError);
+});
+
+test('done reason:error with text is still returned as a partial review', () => {
+  const line = JSON.stringify({ type: 'agent_event', event: { type: 'done', reason: 'error', text: 'FINDINGS' } });
+  const r = parseReview(line);
+  assert.equal(r.text, 'FINDINGS');
+  assert.equal(r.partial, true);
+});
+
+test('done reason:error with whitespace-only text throws ReviewRunError', () => {
+  const line = JSON.stringify({ type: 'agent_event', event: { type: 'done', reason: 'error', text: '  \n' } });
+  assert.throws(() => parseReview(line), ReviewRunError);
 });
 
 test('skips blank and unparseable lines', () => {

@@ -7,6 +7,11 @@ export class ReviewParseError extends Error {
 export class EmptyReviewError extends Error {
   constructor(message = 'Cline returned an empty review') { super(message); this.name = 'EmptyReviewError'; }
 }
+// Cline ended the run with done{reason:"error"} and no text to salvage (auth expiry,
+// bad provider). The cause is only on stderr, which the adapter reads.
+export class ReviewRunError extends Error {
+  constructor() { super('Cline ended the run with an error'); this.name = 'ReviewRunError'; }
+}
 export class ReviewTimeoutError extends Error {
   constructor(finishReason) {
     super(`Cline timed out before producing findings (finishReason=${finishReason}). Raise --timeout or narrow with --base.`);
@@ -64,6 +69,7 @@ export function parseReview(stdout) {
   }
   const salvage = salvageDeltas(events);
   if (nonEmpty(salvage)) return build(salvage, 'partial', true, null);
+  if (done?.event.reason === 'error') throw new ReviewRunError();
 
   throw new ReviewParseError('No parseable review in cline output', String(stdout).slice(-2000));
 }

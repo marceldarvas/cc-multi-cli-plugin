@@ -78,6 +78,33 @@ test("normalizeClineResult does NOT short-circuit when stdout has content and co
   assert.match(r.error.message, /some error text/);
 });
 
+test("done reason:error surfaces Cline's stderr error message (real auth-expiry output)", () => {
+  const r = normalizeClineResult(fx("auth-error.jsonl"), fx("auth-error.stderr.jsonl"), 1);
+  assert.equal(r.error.class, "ClineRunError");
+  assert.equal(r.error.message, "cline-pass requires re-authentication.");
+  assert.equal(r.status, 1);
+  assert.equal(r.text, "");
+});
+
+test("done reason:error with plain-text stderr reports that stderr", () => {
+  const r = normalizeClineResult(fx("auth-error.jsonl"), "provider unreachable\n", 1);
+  assert.equal(r.error.class, "ClineRunError");
+  assert.equal(r.error.message, "provider unreachable");
+});
+
+test("done reason:error never reports a blank message when stderr's error message is blank", () => {
+  const stderr = '{"type":"error","message":"  "}\n';
+  const r = normalizeClineResult(fx("auth-error.jsonl"), stderr, 1);
+  assert.equal(r.error.class, "ClineRunError");
+  assert.equal(r.error.message, stderr.trim());
+});
+
+test("done reason:error with no stderr still names the failure", () => {
+  const r = normalizeClineResult(fx("auth-error.jsonl"), "", 1);
+  assert.equal(r.error.class, "ClineRunError");
+  assert.match(r.error.message, /cline reported an error/);
+});
+
 test("buildArgs keeps timeoutSec 0 instead of substituting the default", () => {
   const a = buildArgs({ cwd: "/repo", prompt: "review", timeoutSec: 0 });
   assert.equal(a[a.indexOf("-t") + 1], "0");
